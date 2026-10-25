@@ -61,6 +61,22 @@ fn the_page_counter_shows_the_current_page_and_the_count() {
     h.get_by_label("2 / 2");
 }
 
+/// The counter stays on one line when its text grows: it once stacked "22 / 24" one character
+/// per line, keeping the narrow width it had for a shorter number.
+#[test]
+fn the_page_counter_stays_on_one_line() {
+    let mut h = harness();
+    h.state_mut().open_bytes("long.pdf", None, fixture(24)).unwrap();
+    h.run_steps(4);
+    h.get_by_label("1 / 24");
+    for page in ["9", "10", "22"] {
+        h.state_mut().set_option("page", page).unwrap();
+        h.run_steps(4);
+    }
+    let rect = h.get_by_label("22 / 24").rect();
+    assert!(rect.width() > rect.height() * 2.0, "one line, not stacked: {rect:?}");
+}
+
 #[test]
 fn close_all_asks_only_for_changed_documents() {
     let mut h = harness();

@@ -4038,11 +4038,13 @@ fn page_counter(view: &DocView, area: Rect, ui: &mut egui::Ui) {
             egui::Frame::NONE
                 .fill(t.card)
                 .stroke(Stroke::new(1.0, t.border))
-                .corner_radius(CornerRadius::same(12))
+                .corner_radius(CornerRadius::same(9))
                 .shadow(egui::Shadow { offset: [0, 2], blur: 8, spread: 0, color: Color32::from_black_alpha(if t.dark() { 80 } else { 20 }) })
-                .inner_margin(egui::Margin::symmetric(12, 4))
+                .inner_margin(egui::Margin::symmetric(8, 2))
                 .show(ui, |ui| {
-                    ui.add(egui::Label::new(egui::RichText::new(format!("{current} / {total}")).size(13.0).color(t.text)).selectable(false));
+                    // Never wrap: the area keeps its last width, so a longer number would stack.
+                    let text = egui::RichText::new(format!("{current} / {total}")).size(11.0).color(t.text);
+                    ui.add(egui::Label::new(text).wrap_mode(egui::TextWrapMode::Extend).selectable(false));
                 });
         });
 }
