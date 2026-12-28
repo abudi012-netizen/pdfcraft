@@ -4,9 +4,9 @@
 //!   (driven by text selection), freehand, line, arrow, rectangle, oval. They live in the quick
 //!   bar in three flyout groups, as in Acrobat's comment toolbar (audit `a14-*`).
 //! - **On the page:** drawing gestures with live previews; with the Select tool, comments can be
-//!   hovered, selected (blue frame with 8 round handles), moved, resized (rectangles, ovals and
-//!   text boxes), edited (double-click) and deleted (⌫ / Delete); a context menu offers Edit,
-//!   Reply, Set status, Colour and Delete.
+//!   hovered, selected (blue frame with 8 round handles; none on text markup), moved,
+//!   resized (rectangles, ovals and text boxes), edited (double-click) and deleted (⌫ / Delete);
+//!   a context menu offers Edit, Reply, Set status, Colour and Delete.
 //! - **Composer:** the floating "Add a comment" card used for new notes, text boxes and edits.
 //!
 //! Everything is turned into `pdfcraft_engine::Edit`s, queued on the view as `pending_edit` and
@@ -1043,7 +1043,9 @@ pub(crate) fn page_after_text(resp: &egui::Response, cx: &PageCx<'_>, view: &mut
     }
 }
 
-/// Paint comment selection, hover and gesture previews on a page.
+/// Paint comment selection, hover and gesture previews on a page. Text markup (highlight,
+/// underline, strikeout, squiggly) gets no frame: it can't be moved or resized, and a box around
+/// the words gets in the way of reading them.
 pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>, view: &DocView) {
     let cv = &view.comments;
     let pointer = ui.input(|i| i.pointer.hover_pos());
@@ -1051,6 +1053,7 @@ pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>
         && let Some(a) = pointer.and_then(|p| cx.hit(p))
         && (cx.tool == QuickTool::Select || matches!(cx.tool, QuickTool::Fill(_)) && a.fill_sign)
         && cv.selected != Some((cx.page, a.index))
+        && !is_markup(&a.subtype)
     {
         for r in cx.screen_rects(a) {
             painter.rect_stroke(r.expand(2.0), CornerRadius::same(2), Stroke::new(1.0, SELECT_BLUE.gamma_multiply(0.7)), egui::StrokeKind::Outside);
@@ -1060,10 +1063,7 @@ pub(crate) fn paint_page(ui: &egui::Ui, painter: &egui::Painter, cx: &PageCx<'_>
         && page == cx.page
         && let Some(a) = cx.get(index)
     {
-        if is_markup(&a.subtype) && !a.quads.is_empty() {
-            for r in cx.screen_rects(a) {
-                painter.rect_stroke(r.expand(2.0), CornerRadius::ZERO, Stroke::new(1.0, SELECT_BLUE), egui::StrokeKind::Middle);
-            }
+        if is_markup(&a.subtype) {
             return paint_gesture(painter, cx, view);
         }
         if view.signature_drag.contains(page, index) && matches!(cv.gesture, Some(Gesture::Move { page: p, index: i, .. }) if (p, i) == (page, index))

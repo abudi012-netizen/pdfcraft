@@ -208,6 +208,59 @@ trailer << /Root 1 0 R >>
     assert_eq!(state.comment_prefs.style(CommentTool::Highlight).color, [0.0, 0.47, 0.84], "the tool default still changes");
 }
 
+/// A highlight has no blue box around its words, hovered or selected; a rectangle, which can be
+/// moved and resized, still shows its frame.
+#[test]
+fn highlights_get_no_blue_outline_but_shapes_do() {
+    const PDF: &[u8] = b"%PDF-1.7
+1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj
+2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj
+3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Annots [4 0 R 5 0 R] >> endobj
+4 0 obj << /Type /Annot /Subtype /Highlight /Rect [20 140 120 165] /QuadPoints [20 165 120 165 20 140 120 140] /C [1 0.94 0] >> endobj
+5 0 obj << /Type /Annot /Subtype /Square /Rect [20 40 120 90] /C [1 0 0] /IC [1 1 0] >> endobj
+trailer << /Root 1 0 R >>
+%%EOF";
+    /// Blue strokes around the whole of the comment whose corners are given.
+    fn framed(h: &Harness<'static, PdfCraftApp>, lo: Pos2, hi: Pos2) -> bool {
+        let inner = egui::Rect::from_two_pos(lo, hi).shrink(1.0);
+        h.output().shapes.iter().any(|s| match &s.shape {
+            egui::Shape::Rect(r) => {
+                let c = r.stroke.color;
+                r.stroke.width > 0.0
+                    && c.a() > 0
+                    && c.b() > c.r()
+                    && c.b() > c.g()
+                    && r.rect.contains_rect(inner)
+                    && r.rect.width() < inner.width() + 20.0
+            }
+            _ => false,
+        })
+    }
+    let mut h = Harness::builder().with_size(egui::vec2(1400.0, 900.0)).build_eframe(|_cc| {
+        let mut app = PdfCraftApp::new();
+        app.set_option("language", "en").unwrap();
+        app.open_bytes("marked.pdf", None, PDF.to_vec()).expect("opens");
+        app.set_option("left", "closed").unwrap();
+        app
+    });
+    h.run_steps(4);
+    settle(&mut h);
+
+    for (index, y, corners, frame) in [(0, 152.0, (140.0, 165.0), false), (1, 65.0, (40.0, 90.0), true)] {
+        let (lo, hi) = (at(&h, 20.0, corners.0), at(&h, 120.0, corners.1));
+        let p = at(&h, 70.0, y);
+        h.hover_at(p);
+        h.run_steps(3);
+        assert_eq!(h.state().views[0].comments.selected, None);
+        assert_eq!(framed(&h, lo, hi), frame, "comment {index} hovered");
+        click(&mut h, p);
+        assert_eq!(h.state().views[0].comments.selected, Some((0, index)), "it is selected");
+        assert_eq!(framed(&h, lo, hi), frame, "comment {index} selected");
+        h.state_mut().views[0].comments.selected = None;
+        h.run_steps(2);
+    }
+}
+
 #[test]
 fn a_new_highlight_opens_its_note_for_typing() {
     let mut h = harness(|app| app.set_option("quick", "highlight").unwrap());
