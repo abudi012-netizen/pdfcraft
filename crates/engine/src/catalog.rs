@@ -14,8 +14,6 @@ pub enum Availability {
     Ready,
     /// Planned; ships in the named milestone.
     Planned(&'static str),
-    /// Cloud-only in Acrobat; PdfCraft offers an optional pluggable provider instead.
-    Provider,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -48,10 +46,7 @@ const fn item(label: &'static str, icon: &'static str, command: &'static str, av
     ToolItem { label, icon, command, availability }
 }
 
-use Availability::{Planned, Provider, Ready};
-
-/// The AI assistant runs in the Mac app (with Ollama); elsewhere it still needs a provider.
-const AI: Availability = if cfg!(target_os = "macos") { Ready } else { Provider };
+use Availability::{Planned, Ready};
 
 const RED: [u8; 3] = [0xE0, 0x3E, 0x3E];
 const PURPLE: [u8; 3] = [0x8E, 0x4E, 0xE6];
@@ -528,23 +523,6 @@ pub static TOOL_GROUPS: &[ToolGroup] = &[
                 item("Console", "braces", "js.console", Planned("M6")),
                 item("Document JavaScripts", "file-text", "js.document", Planned("M6")),
                 item("Document actions", "list-checks", "js.actions", Planned("M6")),
-            ],
-        }],
-    },
-    ToolGroup {
-        id: "ai",
-        label: "AI assistant",
-        icon: "sparkles",
-        hue: PINK,
-        badge: Some("Optional"),
-        availability: AI,
-        sections: &[ToolSection {
-            title: if cfg!(target_os = "macos") { "On this Mac, with Ollama" } else { "Bring your own model (off by default)" },
-            items: &[
-                item("Summarize", "sparkles", "ai.summary", AI),
-                item("Ask about this document", "message-circle-reply", "ai.ask", AI),
-                item("Translate", "languages", "ai.translate", AI),
-                item("Explain with AI", "sparkles", "ai.explain", AI),
             ],
         }],
     },
